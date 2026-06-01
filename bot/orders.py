@@ -1,5 +1,6 @@
 import logging
 import time
+from questionary import select
 
 logger = logging.getLogger(__name__)
 
@@ -174,3 +175,90 @@ class OrderManager:
                 f"TWAP ERROR | {str(e)}"
             )
             raise
+
+    def get_balance(self):
+        return self.client.futures_account_balance()
+
+    def get_open_orders(self):
+        return self.client.futures_get_open_orders()
+
+    def get_positions(self):
+        return self.client.futures_position_information()
+
+    def get_order_history(
+        self,
+        symbol
+    ):
+        return self.client.futures_get_all_orders(
+            symbol=symbol,
+            limit=10
+        )
+    
+    def get_exchange_symbols(self):
+        exchange_info = (
+            self.client.futures_exchange_info()
+        )
+        return sorted(
+            [
+                symbol["symbol"]
+                for symbol in exchange_info["symbols"]
+                if symbol["status"] == "TRADING"
+            ]
+        )
+    def get_assets(self):
+
+        balances = (
+            self.client.futures_account_balance()
+        )
+
+        return [
+            balance
+            for balance in balances
+            if float(balance["balance"]) > 0
+        ]
+
+    def get_active_positions(self):
+
+        positions = (
+            self.client.futures_position_information()
+        )
+
+        return [
+            position
+            for position in positions
+            if float(position["positionAmt"]) != 0
+        ]
+
+    def choose_symbol(self):
+
+        choices = [
+            "BTCUSDT",
+            "BTCUSDC",
+            "ETHUSDT",
+            "ETHUSDC",
+            "Enter Custom Symbol"
+        ]
+
+        while True:
+
+            symbol = select(
+                "Select Symbol",
+                choices=choices
+            ).ask()
+
+            if symbol != "Enter Custom Symbol":
+                return symbol
+
+            custom_symbol = input(
+                "Enter Symbol: "
+            ).strip().upper()
+
+            symbols = self.get_exchange_symbols()
+
+            if custom_symbol in symbols:
+                return custom_symbol
+
+            print(
+                f"\n❌ '{custom_symbol}' is not a valid "
+                f"Binance Futures symbol.\n"
+            )
