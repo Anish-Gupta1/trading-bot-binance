@@ -1,0 +1,14 @@
+2026-06-02 01:57:37,306 | INFO | 
+    REQUEST
+    Symbol=BTCUSDT
+    Side=BUY
+    Quantity=0.1
+    Price=75000.0
+    
+2026-06-02 01:57:37,830 | INFO | 
+    RESPONSE
+    OrderId=13728107125
+    Status=NEW
+    ExecutedQty=0.0000
+    AvgPrice=0.00
+    

@@ -1,3 +1,5 @@
+# cli.py
+
 from bot.client import BinanceFuturesClient
 from bot.orders import OrderManager
 
@@ -5,10 +7,18 @@ from bot.validators import (
     validate_positive_number,
     validate_integer,
 )
-
-from bot.logging_config import setup_logger
+from bot.logging_config import (
+    setup_logger,
+    market_logger,
+    limit_logger,
+    stop_limit_logger,
+    twap_logger,
+    error_logger,
+)
+from binance.exceptions import BinanceAPIException
 
 from questionary import select
+
 from rich.console import Console
 from rich.table import Table
 
@@ -17,8 +27,45 @@ console = Console()
 setup_logger()
 
 
+def print_order_request(
+    symbol,
+    side,
+    order_type,
+    quantity,
+    price=None,
+    stop_price=None
+):
+    table = Table(
+        title="Order Request Summary"
+    )
+
+    table.add_column("Field")
+    table.add_column("Value")
+
+    table.add_row("Symbol", symbol)
+    table.add_row("Side", side)
+    table.add_row("Order Type", order_type)
+    table.add_row("Quantity", str(quantity))
+
+    if price is not None:
+        table.add_row(
+            "Price",
+            str(price)
+        )
+
+    if stop_price is not None:
+        table.add_row(
+            "Stop Price",
+            str(stop_price)
+        )
+
+    console.print(table)
+
+
 def print_order_response(response):
-    table = Table(title="Order Response")
+    table = Table(
+        title="Order Response"
+    )
 
     table.add_column("Field")
     table.add_column("Value")
@@ -26,15 +73,19 @@ def print_order_response(response):
     fields = [
         "orderId",
         "status",
-        "side",
-        "type",
-        "origQty",
+        "executedQty",
+        "avgPrice"
     ]
 
     for field in fields:
         table.add_row(
             field,
-            str(response.get(field))
+            str(
+                response.get(
+                    field,
+                    "N/A"
+                )
+            )
         )
 
     console.print(table)
@@ -43,7 +94,9 @@ def print_order_response(response):
 def show_balance(manager):
     assets = manager.get_assets()
 
-    table = Table(title="Account Assets")
+    table = Table(
+        title="Account Assets"
+    )
 
     table.add_column("Asset")
     table.add_column("Balance")
@@ -61,10 +114,14 @@ def show_open_orders(manager):
     orders = manager.get_open_orders()
 
     if not orders:
-        console.print("[yellow]No Open Orders[/yellow]")
+        console.print(
+            "[yellow]No Open Orders[/yellow]"
+        )
         return
 
-    table = Table(title="Open Orders")
+    table = Table(
+        title="Open Orders"
+    )
 
     table.add_column("Order ID")
     table.add_column("Symbol")
@@ -83,13 +140,19 @@ def show_open_orders(manager):
 
 
 def show_positions(manager):
-    positions = manager.get_active_positions()
+    positions = (
+        manager.get_active_positions()
+    )
 
     if not positions:
-        console.print("[yellow]No Open Positions[/yellow]")
+        console.print(
+            "[yellow]No Open Positions[/yellow]"
+        )
         return
 
-    table = Table(title="Open Positions")
+    table = Table(
+        title="Open Positions"
+    )
 
     table.add_column("Symbol")
     table.add_column("Amount")
@@ -108,25 +171,29 @@ def show_positions(manager):
 def show_order_history(manager):
     symbol = manager.choose_symbol()
 
-    orders = manager.get_order_history(symbol)
+    orders = manager.get_order_history(
+        symbol
+    )
 
     table = Table(
         title=f"Order History ({symbol})"
     )
 
     table.add_column("Order ID")
-    table.add_column("Type")
     table.add_column("Side")
+    table.add_column("Type")
     table.add_column("Status")
     table.add_column("Qty")
+    table.add_column("Price")
 
     for order in orders:
         table.add_row(
             str(order["orderId"]),
-            order["type"],
             order["side"],
+            order["type"],
             order["status"],
-            order["origQty"]
+            order["origQty"],
+            str(order["price"])
         )
 
     console.print(table)
@@ -137,7 +204,10 @@ def market_order(manager):
 
     side = select(
         "Select Side",
-        choices=["BUY", "SELL"]
+        choices=[
+            "BUY",
+            "SELL"
+        ]
     ).ask()
 
     quantity = validate_positive_number(
@@ -145,13 +215,46 @@ def market_order(manager):
         "Quantity"
     )
 
-    response = manager.place_market_order(
+    print_order_request(
         symbol,
         side,
+        "MARKET",
         quantity
     )
+    market_logger.info(
+        f"""
+    REQUEST
+    Symbol={symbol}
+    Side={side}
+    Quantity={quantity}
+    """
+    )
 
-    print_order_response(response)
+    response = (
+        manager.place_market_order(
+            symbol,
+            side,
+            quantity
+        )
+    )
+    
+    market_logger.info(
+        f"""
+    RESPONSE
+    OrderId={response.get('orderId')}
+    Status={response.get('status')}
+    ExecutedQty={response.get('executedQty')}
+    AvgPrice={response.get('avgPrice')}
+    """
+    )
+
+    print_order_response(
+        response
+    )
+
+    console.print(
+        "[green]✓ Order placed successfully[/green]"
+    )
 
 
 def limit_order(manager):
@@ -159,7 +262,10 @@ def limit_order(manager):
 
     side = select(
         "Select Side",
-        choices=["BUY", "SELL"]
+        choices=[
+            "BUY",
+            "SELL"
+        ]
     ).ask()
 
     quantity = validate_positive_number(
@@ -172,14 +278,51 @@ def limit_order(manager):
         "Price"
     )
 
-    response = manager.place_limit_order(
+    print_order_request(
         symbol,
         side,
+        "LIMIT",
         quantity,
-        price
+        price=price
     )
 
-    print_order_response(response)
+    limit_logger.info(
+        f"""
+    REQUEST
+    Symbol={symbol}
+    Side={side}
+    Quantity={quantity}
+    Price={price}
+    """ 
+    )
+
+    response = (
+        manager.place_limit_order(
+            symbol,
+            side,
+            quantity,
+            price
+        )
+    )
+
+    limit_logger.info(
+        f"""
+    RESPONSE
+    OrderId={response.get('orderId')}
+    Status={response.get('status')}
+    ExecutedQty={response.get('executedQty')}
+    AvgPrice={response.get('avgPrice')}
+    """
+    )
+
+
+    print_order_response(
+        response
+    )
+
+    console.print(
+        "[green]✓ Order placed successfully[/green]"
+    )
 
 
 def stop_limit_order(manager):
@@ -187,7 +330,10 @@ def stop_limit_order(manager):
 
     side = select(
         "Select Side",
-        choices=["BUY", "SELL"]
+        choices=[
+            "BUY",
+            "SELL"
+        ]
     ).ask()
 
     quantity = validate_positive_number(
@@ -205,15 +351,52 @@ def stop_limit_order(manager):
         "Stop Price"
     )
 
-    response = manager.place_stop_limit_order(
+    print_order_request(
         symbol,
         side,
+        "STOP_LIMIT",
         quantity,
-        price,
-        stop_price
+        price=price,
+        stop_price=stop_price
     )
 
-    print_order_response(response)
+    stop_limit_logger.info(
+        f"""
+    REQUEST
+    Symbol={symbol}
+    Side={side}
+    Quantity={quantity}
+    Price={price}
+    StopPrice={stop_price}
+    """
+    )
+
+    response = (
+        manager.place_stop_limit_order(
+            symbol,
+            side,
+            quantity,
+            price,
+            stop_price
+        )
+    )
+
+    stop_limit_logger.info(
+        f"""
+    RESPONSE
+    OrderId={response.get('orderId')}
+    Status={response.get('status')}
+    ExecutedQty={response.get('executedQty')}
+    """
+    )
+
+    print_order_response(
+        response
+    )
+
+    console.print(
+        "[green]✓ Order placed successfully[/green]"
+    )
 
 
 def twap_order(manager):
@@ -221,7 +404,10 @@ def twap_order(manager):
 
     side = select(
         "Select Side",
-        choices=["BUY", "SELL"]
+        choices=[
+            "BUY",
+            "SELL"
+        ]
     ).ask()
 
     quantity = validate_positive_number(
@@ -239,16 +425,50 @@ def twap_order(manager):
         "Interval"
     )
 
-    responses = manager.place_twap_order(
+    print_order_request(
         symbol,
         side,
-        quantity,
-        slices,
-        interval
+        "TWAP",
+        quantity
     )
 
+    twap_logger.info(
+        f"""
+    REQUEST
+    Symbol={symbol}
+    Side={side}
+    Quantity={quantity}
+    Slices={slices}
+    Interval={interval}
+    """
+    )
+
+    responses = (
+        manager.place_twap_order(
+            symbol,
+            side,
+            quantity,
+            slices,
+            interval
+        )
+    )
+
+    for order in responses:
+        twap_logger.info(
+            f"""
+    SLICE RESPONSE
+    OrderId={order.get('orderId')}
+    Status={order.get('status')}
+    ExecutedQty={order.get('executedQty')}
+    AvgPrice={order.get('avgPrice')}
+    """
+        )
+    twap_logger.info(
+    f"TWAP COMPLETED | Orders Executed={len(responses)}"
+    
+    )
     console.print(
-        f"[green]TWAP Completed[/green]\n"
+        f"[green]✓ TWAP Completed[/green]\n"
         f"Orders Executed: {len(responses)}"
     )
 
@@ -275,9 +495,13 @@ def main():
         .get_client()
     )
 
-    manager = OrderManager(client)
+    manager = OrderManager(
+        client
+    )
 
-    print_dashboard(manager)
+    print_dashboard(
+        manager
+    )
 
     while True:
         choice = select(
@@ -291,8 +515,8 @@ def main():
                 "View Open Orders",
                 "View Positions",
                 "View Order History",
-                "Exit",
-            ],
+                "Exit"
+            ]
         ).ask()
 
         try:
@@ -326,9 +550,47 @@ def main():
                 )
                 break
 
-        except Exception as e:
+        except ValueError as e:
+
+            error_logger.error(
+                f"VALIDATION ERROR | {e}",
+                exc_info=True
+            )
+
             console.print(
-                f"[red]Error:[/red] {e}"
+                f"[red]Validation Error:[/red] {e}"
+            )
+
+        except BinanceAPIException as e:
+
+            error_logger.error(
+                f"BINANCE API ERROR | {e}",
+                exc_info=True
+            )
+
+            console.print(
+                f"[red]Binance API Error:[/red] {e}"
+            )
+
+        except ConnectionError as e:
+
+            error_logger.error(
+                f"NETWORK ERROR | {e}",
+                exc_info=True
+            )
+
+            console.print(
+                f"[red]Network Error:[/red] {e}"
+            )
+
+        except Exception as e:
+
+            error_logger.exception(
+                f"UNEXPECTED ERROR | {e}"
+            )
+
+            console.print(
+                f"[red]Unexpected Error:[/red] {e}"
             )
 
 

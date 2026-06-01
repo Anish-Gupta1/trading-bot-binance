@@ -262,3 +262,4 @@ class OrderManager:
                 f"\n❌ '{custom_symbol}' is not a valid "
                 f"Binance Futures symbol.\n"
             )
+    

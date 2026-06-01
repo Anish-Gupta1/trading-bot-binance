@@ -1,0 +1,44 @@
+2026-06-02 01:58:34,232 | INFO | 
+    REQUEST
+    Symbol=BTCUSDT
+    Side=BUY
+    Quantity=0.1
+    Slices=5
+    Interval=3
+    
+2026-06-02 01:58:48,107 | INFO | 
+    SLICE RESPONSE
+    OrderId=13728164165
+    Status=NEW
+    ExecutedQty=0.0000
+    AvgPrice=0.00
+    
+2026-06-02 01:58:48,107 | INFO | 
+    SLICE RESPONSE
+    OrderId=13728166408
+    Status=NEW
+    ExecutedQty=0.0000
+    AvgPrice=0.00
+    
+2026-06-02 01:58:48,107 | INFO | 
+    SLICE RESPONSE
+    OrderId=13728169402
+    Status=NEW
+    ExecutedQty=0.0000
+    AvgPrice=0.00
+    
+2026-06-02 01:58:48,107 | INFO | 
+    SLICE RESPONSE
+    OrderId=13728172045
+    Status=NEW
+    ExecutedQty=0.0000
+    AvgPrice=0.00
+    
+2026-06-02 01:58:48,107 | INFO | 
+    SLICE RESPONSE
+    OrderId=13728175120
+    Status=NEW
+    ExecutedQty=0.0000
+    AvgPrice=0.00
+    
+2026-06-02 01:58:48,107 | INFO | TWAP COMPLETED | Orders Executed=5
